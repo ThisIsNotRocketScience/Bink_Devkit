@@ -29,19 +29,22 @@
 
 #include "bsp/board_api.h"
 #include "tusb.h"
+#include "pico/usb_reset_interface.h"
+#include "usb_itf.h"
 #include <string.h>
 
 // ── Device descriptor ────────────────────────────────────────────────────────
 
-// Auto-generate PID from enabled class bits (avoids Windows driver cache collisions)
+// Auto-generate PID from enabled class bits (avoids Windows driver cache collisions).
+// Bit 5 is the reset interface.
 #define _PID_MAP(itf, n) ((CFG_TUD_##itf) << (n))
-#define USB_PID (0x4000 | _PID_MAP(CDC, 0) | _PID_MAP(MSC, 1) | _PID_MAP(HID, 2) | \
+#define USB_PID (0x4000 | (1 << 5) | _PID_MAP(CDC, 0) | _PID_MAP(MSC, 1) | _PID_MAP(HID, 2) | \
                  _PID_MAP(MIDI, 3) | _PID_MAP(VENDOR, 4))
 
 tusb_desc_device_t const desc_device = {
     .bLength            = sizeof(tusb_desc_device_t),
     .bDescriptorType    = TUSB_DESC_DEVICE,
-    .bcdUSB             = 0x0200,
+    .bcdUSB             = 0x0210,  // 2.1: Windows reads the BOS descriptor in usb_reset.c
     .bDeviceClass       = 0x00,
     .bDeviceSubClass    = 0x00,
     .bDeviceProtocol    = 0x00,
@@ -59,24 +62,29 @@ uint8_t const *tud_descriptor_device_cb(void) {
     return (uint8_t const *)&desc_device;
 }
 
-// ── Configuration descriptor ─────────────────────────────────────────────────
-
 enum {
-    ITF_NUM_MIDI = 0,
-    ITF_NUM_MIDI_STREAMING,
-    ITF_NUM_TOTAL
+    STRID_LANGID = 0,
+    STRID_MANUFACTURER,
+    STRID_PRODUCT,
+    STRID_SERIAL,
+    STRID_RESET,
 };
+
+// ── Configuration descriptor ─────────────────────────────────────────────────
 
 #define EPNUM_MIDI_OUT  0x01
 #define EPNUM_MIDI_IN   0x01
 
-#define CONFIG_TOTAL_LEN (TUD_CONFIG_DESC_LEN + TUD_MIDI_DESC_LEN)
+#define CONFIG_TOTAL_LEN (TUD_CONFIG_DESC_LEN + TUD_MIDI_DESC_LEN + 9)
 
 uint8_t const desc_fs_configuration[] = {
     // Config number, interface count, string index, total length, attribute, power in mA
     TUD_CONFIG_DESCRIPTOR(1, ITF_NUM_TOTAL, 0, CONFIG_TOTAL_LEN, 0x00, 100),
     // Interface number, string index, EP Out & EP In address, EP size
-    TUD_MIDI_DESCRIPTOR(ITF_NUM_MIDI, 0, EPNUM_MIDI_OUT, (0x80 | EPNUM_MIDI_IN), 64)
+    TUD_MIDI_DESCRIPTOR(ITF_NUM_MIDI, 0, EPNUM_MIDI_OUT, (0x80 | EPNUM_MIDI_IN), 64),
+    // Reset interface: a bare interface descriptor (9 bytes), no endpoints
+    9, TUSB_DESC_INTERFACE, ITF_NUM_RESET, 0, 0, TUSB_CLASS_VENDOR_SPECIFIC,
+    RESET_INTERFACE_SUBCLASS, RESET_INTERFACE_PROTOCOL, STRID_RESET
 };
 
 uint8_t const *tud_descriptor_configuration_cb(uint8_t index) {
@@ -86,18 +94,12 @@ uint8_t const *tud_descriptor_configuration_cb(uint8_t index) {
 
 // ── String descriptors ───────────────────────────────────────────────────────
 
-enum {
-    STRID_LANGID = 0,
-    STRID_MANUFACTURER,
-    STRID_PRODUCT,
-    STRID_SERIAL,
-};
-
 static char const *const string_desc_arr[] = {
     (const char[]){0x09, 0x04},  // 0: language (English 0x0409)
     "Bink",                      // 1: manufacturer
     "Bink DevKit",               // 2: product
     NULL,                        // 3: serial, filled from flash unique ID below
+    "Reset",                     // 4: reset interface
 };
 
 static uint16_t _desc_str[32 + 1];

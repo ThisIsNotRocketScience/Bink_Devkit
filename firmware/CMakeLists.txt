@@ -18,7 +18,7 @@ add_subdirectory(../BinkComm BinkComm)
 # core/: the synth and its UI, independent of the board. pico/: the DevKit board.
 add_executable(Bink_DevKit
     core/DevKitApp.cpp core/DevKitKeybed.cpp core/st7789.cpp core/UiGfx.cpp
-    pico/main.cpp pico/board.cpp pico/AIC3204.cpp pico/i2s_setup.cpp pico/st7789_bus.cpp pico/usb_descriptors.c)
+    pico/main.cpp pico/board.cpp pico/AIC3204.cpp pico/i2s_setup.cpp pico/st7789_bus.cpp pico/usb_descriptors.c pico/usb_reset.c)
 
 pico_set_program_name(Bink_DevKit "Bink_DevKit")
 pico_set_program_version(Bink_DevKit "0.1")
@@ -30,14 +30,15 @@ pico_generate_pio_header(Bink_DevKit ${CMAKE_CURRENT_LIST_DIR}/pico/squarewave.p
 pico_generate_pio_header(Bink_DevKit ${CMAKE_CURRENT_LIST_DIR}/pico/audio_i2s.pio)
 pico_generate_pio_header(Bink_DevKit ${CMAKE_CURRENT_LIST_DIR}/pico/uart_tx.pio)
 
-# USB is a MIDI device (custom descriptors in usb_descriptors.c), so pico_stdio_usb stays off.
+# USB is a MIDI device plus the picotool reset interface (custom descriptors in usb_descriptors.c
+# and usb_reset.c), so pico_stdio_usb stays off.
 pico_enable_stdio_uart(Bink_DevKit 0)
 pico_enable_stdio_usb(Bink_DevKit 0)
 
 target_link_libraries(Bink_DevKit
     BinkComm
-    hardware_adc hardware_dma hardware_i2c hardware_pio hardware_pwm hardware_timer
-    pico_multicore pico_stdlib
+    hardware_adc hardware_dma hardware_i2c hardware_pio hardware_pwm hardware_timer hardware_watchdog
+    pico_bootrom pico_multicore pico_stdlib pico_usb_reset_interface_headers
     tinyusb_board tinyusb_device
     m)
 

@@ -6,9 +6,9 @@
 #include <stdint.h>
 
 // The panel's 135 x 240 pixels sit inside the controller's RAM at this offset, in landscape.
-static constexpr uint16_t kOffsetX = 40, kOffsetY = 53;
+static constexpr uint16_t kOffsetX = 40, kOffsetY = 52;
 
-static constexpr uint8_t kMadctlMX = 0x40, kMadctlMV = 0x20; // landscape
+static constexpr uint8_t kMadctlMY = 0x80, kMadctlMV = 0x20; // landscape, as mounted on the V2 board
 
 static inline __attribute__((always_inline)) void shift_out(uint8_t dat) {
   for (int bit = 7; bit >= 0; bit--) {
@@ -183,7 +183,7 @@ void hal_display_init() {
   sleep_ms(20);
 
   command(0x36); // MADCTL
-  data(kMadctlMV | kMadctlMX);
+  data(kMadctlMV | kMadctlMY);
 }
 
 

@@ -41,7 +41,7 @@ int hal_data_steps() {
 
   float a = (float)knob_raw[2] - 2048.0f; // W1 on ADC6 (GP46)
   float b = (float)knob_raw[1] - 2048.0f; // W2 on ADC5 (GP45)
-  float angle = atan2f(b, a);
+  float angle = atan2f(a, b); // this way round, clockwise counts up
 
   if (!initialized) {
     anchor = angle;
